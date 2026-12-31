@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>WTConv · 小波卷积交互实验室</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="#top">
+          <svg viewBox="0 0 32 32" width="30" fill="currentColor">
+            <path
+              d="M1 1h8v8H1zM11 1h4v4h-4zM11 7h4v8h-4zM1 11h8v4H1zM17 1h14v14H17zM1 17h14v14H1zM17 17h14v14H17z"
+            />
+          </svg>
+          WTConv
+        </a>
+        <nav>
+          <a href="#method">方法</a>
+          <a href="#lab">小波实验室</a>
+          <a href="#results">补充实验</a>
+          <a href="#paper">论文结果</a>
+        </nav>
+        <a class="cite" href="#cite">
+          引用
+          <span>↘</span>
+        </a>
+      </div>
+    </header>
+    <main id="top">
+      <div class="wrap intro">
+        <div class="headline">
+          <div class="kicker">
+            <b>ECCV 2024</b>
+            <span>论文交互解读</span>
+          </div>
+          <h1>WT<span>Conv</span></h1>
+          <h2>
+            Wavelet Convolutions for
+            <br />
+            Large Receptive Fields
+          </h2>
+          <div class="authors">
+            Shahaf E. Finder, Roy Amoyal, Eran Treister,
+            <br />
+            Oren Freifeld
+          </div>
+          <p class="aff">Ben-Gurion University of the Negev</p>
+          <div class="actions">
+            <a class="btn dark" href="https://arxiv.org/pdf/2407.05848" target="_blank" rel="noopener">
+              论文原文 ↗
+            </a>
+            <a class="btn" href="https://github.com/BGU-CS-VIL/WTConv" target="_blank" rel="noopener">
+              官方代码 ↗
+            </a>
+          </div>
+        </div>
+        <figure class="hero">
+          <div class="photo">
+            <canvas
+              id="cover"
+              width="1200"
+              height="820"
+              aria-label="移动指针查看山峰局部与对应低频网格"
+            ></canvas>
+            <span class="stamp">FIG. 01　/　HAAR</span>
+          </div>
+          <figcaption>
+            <div>
+              <b id="area">12 × 12</b>
+              <span>输入网格覆盖范围</span>
+            </div>
+            <div class="switch" id="levels" aria-label="选择分解级数">
+              <button>原图</button>
+              <button>1 级</button>
+              <button class="active">2 级</button>
+              <button>3 级</button>
+            </div>
+          </figcaption>
+        </figure>
+      </div>
+      <section id="method" class="wash">
+        <div class="wrap">
+          <div class="eyebrow">01　/　METHOD</div>
+          <h2>3×3 的卷积核，能看多远？</h2>
+          <p class="lead">
+            在山峰上移动取样框，或点击下方网格切换分解级数。每多分解一级，一个低频系数代表的区域就会在宽和高上各扩大一倍。卷积核仍只读取九个系数。
+          </p>
+          <div class="sketch">
+            <canvas
+              id="diagram"
+              width="1440"
+              height="380"
+              aria-label="原始特征图逐级分解，低频图缩小，卷积对应的原图范围扩大"
+            ></canvas>
+            <div class="steps">
+              <button>原始特征图</button>
+              <button>一级低频</button>
+              <button>二级低频</button>
+              <button>三级低频</button>
+            </div>
+          </div>
+          <div class="sweep">
+            <button id="play">▷　播放分解过程</button>
+            <span id="explain" aria-live="polite"></span>
+          </div>
+          <div class="mathrow">
+            <div>
+              <b>
+                3 × 2
+                <sup id="exp">2</sup>
+                =
+                <span id="span">12</span>
+              </b>
+              <p>最深路径覆盖的边长，单位为像素。</p>
+            </div>
+            <div>
+              <b>
+                9 × (1 + 4 ×
+                <span id="level">2</span>
+                ) =
+                <span id="weights">81</span>
+              </b>
+              <p>单通道卷积核权重数，未计偏置与缩放。</p>
+            </div>
+          </div>
+          <details>
+            <summary>九个权重如何变成一整层 WTConv？</summary>
+            <p>
+              图中只追踪一个 3×3
+              低频卷积。完整层保留原尺度的逐通道卷积，还在每一级对四个子带分别做卷积与缩放。只有卷积前的低频
+              LL 继续向下分解。
+            </p>
+            <p>
+              从最深一级开始逆变换，将结果加到上一级处理过的
+              LL，再与该级三张细节图一起合成。最后与原尺度分支相加。以二级为例，每通道有 81 个卷积核权重、9
+              个缩放系数、1 个偏置，共 91 个可训练参数。
+            </p>
+            <a href="https://arxiv.org/pdf/2407.05848#page=6">对照论文图 2、图 3 ↗</a>
+          </details>
+        </div>
+      </section>
+      <section id="lab">
+        <div class="wrap">
+          <div class="eyebrow">02　/　WAVELET LAB</div>
+          <h2>拿走细节，图像还剩下什么？</h2>
+          <p class="lead">
+            这里单独演示 Haar 变换。LL 保留整体明暗，LH 和 HL 分别记录左右、上下的差异，HH
+            记录对角差异。试着只保留 LL，看看重建图像。把分解调深一点，看看山脊和云层分别发生了什么变化。
+          </p>
+          <div class="toolbar">
+            <button class="btn" id="choose">↑　换一张图片</button>
+            <input type="file" accept="image/png,image/jpeg,image/webp" id="file" hidden />
+            <button id="lowonly">只看 LL</button>
+            <button id="reset">还原示例</button>
+            <label class="range">
+              分解
+              <output id="depthLabel">3</output>
+              级
+              <input id="depth" type="range" min="1" max="5" value="3" />
+            </label>
+          </div>
+          <div class="labgrid">
+            <figure>
+              <canvas id="orig" width="384" height="384"></canvas>
+              <figcaption>
+                输入图像
+                <small>384 × 384</small>
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="bands" id="bands"></div>
+              <figcaption>
+                子带开关
+                <small>点击切换</small>
+              </figcaption>
+            </figure>
+            <figure>
+              <canvas id="recon" width="384" height="384"></canvas>
+              <figcaption>
+                逆变换重建
+                <small id="psnr"></small>
+              </figcaption>
+            </figure>
+          </div>
+          <p class="fine" id="status" aria-live="polite"></p>
+          <p class="fine">
+            图片只在浏览器本地处理，居中裁成正方形。LL
+            显示最深层近似图，三个细节预览取最深层，开关同时作用于所有尺度。此处未应用学习得到的卷积。
+          </p>
+        </div>
+      </section>
+      <section id="results" class="night">
+        <div class="wrap">
+          <div class="eyebrow">03　/　OUR EXPERIMENTS</div>
+          <h2>看得更远，就能学得更准吗？</h2>
+          <p class="lead">
+            让六个单层模型学习同一个任务，把随机噪声变成经过 13×13
+            高斯核平滑的图像。选择一行，比较模型学到的空间权重和输入平移后的响应。
+          </p>
+          <div class="resultgrid">
+            <div>
+              <div class="metric row">
+                <span>模型</span>
+                <span>参数</span>
+                <span>相对均方误差 ↓</span>
+                <span>毫秒</span>
+              </div>
+              <div id="scores"></div>
+              <p class="fine">
+                均方误差 ÷ 目标均方值，越小越好。参数含偏置与可学习缩放。耗时为单通道 224×224 的 CPU
+                前向中位数。
+              </p>
+            </div>
+            <div class="plots">
+              <div>
+                <canvas width="320" height="320" id="map"></canvas>
+                <p>中心输出的输入梯度</p>
+              </div>
+              <div>
+                <canvas width="400" height="320" id="plot"></canvas>
+                <p>平移误差 · 横轴为像素</p>
+              </div>
+            </div>
+          </div>
+          <p id="insight" aria-live="polite"></p>
+          <details>
+            <summary>实验如何复现？这些结果能说明什么？</summary>
+            <p>
+              本实验使用官方 WTConv2d，默认 Haar 和步幅 1。每种配置从头训练三次，种子 11、23、37。每次 Adam
+              更新 600 步，每批 4 张 48×48 标准正态噪声图，目标高斯核 σ = 3。训练与评估只计算裁去四边各 16
+              像素的内部区域。固定 64 张 72×72 测试图，展示三次结果的平均值。
+            </p>
+            <p>
+              左图为中心输出对输入梯度绝对值的三次均值，显示中心 32×32
+              区域，每张图单独按峰值归一化并开平方。右图为输入右移与输出右移两种顺序的差值 L2
+              范数除以右移输出的 L2 范数，纵轴从零起，统一量程。
+            </p>
+            <p>
+              Apple M5 CPU 双线程，首个种子预热 20 次，7 组各 50
+              次取组均值的中位数。此实验仅测单层拟合与平移行为，不能推断整网分类性能。13×13
+              普通卷积可直接表示目标，作为参考上限。
+            </p>
+            <a href="assets/experiments.zip" download>实验代码与依赖清单 ↓</a>
+            　
+            <a href="assets/results.js" download>原始数据 ↓</a>
+          </details>
+        </div>
+      </section>
+      <section id="film">
+        <div class="wrap film">
+          <div>
+            <div class="eyebrow">EXPERIMENT VIDEO　/　00:25</div>
+            <h2>多加一级，提升有多大？</h2>
+            <p class="lead">
+              从二级升到三级，覆盖边长从 12 增至 24，拟合误差却只下降了
+              <strong id="delta">0.15</strong>
+              个百分点，小于两组各自的样本标准差。
+            </p>
+            <p>
+              在这项任务里，目标核的边长只有
+              13。对它来说，卷积能否为每个位置分配合适的权重，比继续扩大覆盖范围更值得关注。
+            </p>
+          </div>
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            poster="assets/poster.jpg"
+            aria-label="五种卷积配置的梯度及平移响应对比"
+          >
+            <source src="assets/experiment.mp4" type="video/mp4" />
+            <a href="assets/experiment.mp4">下载实验视频</a>
+          </video>
+        </div>
+      </section>
+      <section id="paper">
+        <div class="wrap">
+          <div class="eyebrow">04　/　PAPER RESULTS</div>
+          <h2>从单层回到完整网络</h2>
+          <p class="lead">
+            以下均为论文作者报告的结果。加入 WTConv
+            后，分类准确率和形状偏好都有提升，原始实现的吞吐量也付出了代价。
+          </p>
+          <div class="table">
+            <table>
+              <thead>
+                <tr>
+                  <th>论文指标</th>
+                  <th>ConvNeXt-T</th>
+                  <th>WTConvNeXt-T</th>
+                  <th>出处</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>ImageNet-1K Top-1 ↑</td>
+                  <td>82.1%</td>
+                  <td>82.5%</td>
+                  <td>表 2</td>
+                </tr>
+                <tr>
+                  <td>ImageNet-C mCE ↓</td>
+                  <td>53.2</td>
+                  <td>52.0</td>
+                  <td>表 6</td>
+                </tr>
+                <tr>
+                  <td>形状决策比例 ↑</td>
+                  <td>21.7%</td>
+                  <td>29.2%</td>
+                  <td>表 11</td>
+                </tr>
+                <tr>
+                  <td>RTX 3090 吞吐量（张/秒） ↑</td>
+                  <td>976.65</td>
+                  <td>652.76</td>
+                  <td>表 9</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="fine">
+            分类采用 300 轮训练结果。吞吐量为论文附录 C 的原始实现，批大小 64，与上面的 CPU
+            单层耗时不可直接比较。
+          </p>
+          <div id="cite">
+            <h3>引用论文</h3>
+            <button class="btn" id="copy">复制 BibTeX</button>
+          </div>
+          <pre id="bib">
+@inproceedings{finder2024wavelet,
+  title={Wavelet Convolutions for Large Receptive Fields},
+  author={Finder, Shahaf E. and Amoyal, Roy and Treister, Eran and Freifeld, Oren},
+  booktitle={European Conference on Computer Vision},
+  year={2024}
+}</pre>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        深度学习课程项目 · 非官方论文解读　
+        <a href="notes/WTConv精读.md">阅读笔记 ↗</a>
+        <br />
+        摄影
+        <a href="https://commons.wikimedia.org/wiki/File:Matterhorn_from_Domh%C3%BCtte.jpg">
+          Matterhorn from Domhütte / chil
+        </a>
+        ，裁切及小波演示图沿用
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
+        。
+      </div>
+    </footer>
+    <script src="assets/peak.js"></script>
+    <script src="assets/results.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
